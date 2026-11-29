@@ -20,7 +20,8 @@ jobs:
     timeout-minutes: 60
     env:
       # The Azure server's login user (made by deploy/azure-create-server.sh).
-      SERVER: azureuser@${{ secrets.SERVER_IP }}
+      # SERVER: azureuser@${{ secrets.SERVER_IP }}
+      SERVER: rupeshsinghsuntech@${{ secrets.SERVER_IP }}
     steps:
       - uses: actions/checkout@v4
 
