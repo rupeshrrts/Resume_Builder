@@ -3,7 +3,7 @@
 After this one-time setup, every `git push` updates the live site by itself (in about 3–6 minutes).
 
 ```
-git push → GitHub Actions → copies the code to your Azure server → rebuilds → site updated
+git push → GitHub Actions builds the images → Azure loads and starts them → site updated
 Visitor → yourdomain.in (HTTPS by Caddy) → website → API → Supabase database
 ```
 
@@ -63,7 +63,7 @@ In your repository: **Settings → Secrets and variables → Actions → New rep
 
 Push the code to GitHub (including the `.github/` and `deploy/` folders), on the `main` branch. Then open the **Actions** tab: *Deploy to server* runs on every push, or click **Run workflow** to start it by hand.
 
-The first run takes about 10–15 minutes on the small free server (it installs Docker and builds everything). When it shows a green tick, open `https://yourdomain.in`. Check `https://yourdomain.in/api/health`: it should show `"database":"postgres"`.
+GitHub Actions builds the API and website images for the server's CPU architecture and transfers them over SSH. The server installs Docker on the first run, loads the images, and waits for the containers to start. When the workflow succeeds, open `https://yourdomain.in` and check that `https://yourdomain.in/api/health` shows `"database":"postgres"`.
 
 ## Updating the site
 
@@ -71,9 +71,8 @@ Just push to `main`. The site is down for only a few seconds while the new versi
 
 ## If something goes wrong
 
-- **Red cross in Actions:** open the run; the last step prints the app's recent logs.
+- **Red cross in Actions:** open the failed step for the build or transfer error. If startup fails, the transfer step also prints container status and startup logs.
 - **Site doesn't open / no HTTPS:** check the GoDaddy A record points to the server IP. Caddy gets the certificate as soon as the domain points at the server.
 - **Using the free Azure address as `DOMAIN`:** a certificate error for `www.…cloudapp.azure.com` in the logs is harmless; that name doesn't exist, and the main address still works.
 - **`Permission denied (publickey)`:** `SSH_PRIVATE_KEY` must be the private key, pasted whole. If in doubt, run `azure-new-key.sh` and paste the new key.
-- **Build very slow or stopped:** the free server has 1 GB of memory; the deploy adds 4 GB of swap, so the first build is slow but finishes. Just run the workflow again if it timed out.
 - **Logs on the server** (optional, via SSH): `cd ~/resume-builder/deploy && sudo docker compose logs -f api`

@@ -13,7 +13,7 @@ The browser only ever talks to the website. The website forwards `/api/*` to the
 |---|---|
 | The three containers (Caddy, website, API) | [`deploy/docker-compose.yml`](deploy/docker-compose.yml) |
 | HTTPS and the `www` → main domain redirect | [`deploy/Caddyfile`](deploy/Caddyfile) |
-| Install Docker, firewall, swap, build and restart | [`deploy/remote-deploy.sh`](deploy/remote-deploy.sh) |
+| Set up the server, load the images and restart | [`deploy/remote-deploy.sh`](deploy/remote-deploy.sh) |
 | Copy the code to the server on every push | [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) |
 | Create the Azure server, free address, new key | `deploy/azure-*.sh` (pasted into Azure Cloud Shell) |
 

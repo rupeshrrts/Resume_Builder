@@ -25,14 +25,14 @@ It never makes things up. The scores come from fixed rules, and the AI only rewr
 ## How it runs
 
 ```
-git push → GitHub Actions → copies the code to the Azure server → rebuilds → site updated
+git push → GitHub Actions builds the images → Azure loads and starts them → site updated
 Visitor → reesume.in (HTTPS by Caddy) → website (Next.js) → API (Express) → Supabase PostgreSQL
 ```
 
 - **Server:** one Azure free-tier Ubuntu server in Central India, running the website, the API and Caddy with Docker Compose (`deploy/`).
 - **Database:** Supabase PostgreSQL in Mumbai.
 - **Domain:** `reesume.in` at GoDaddy, with an A record pointing at the server. Caddy gets and renews the HTTPS certificate by itself.
-- **Updates:** every push to `main` deploys automatically ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)), in about 5–10 minutes.
+- **Updates:** every push to `main` deploys automatically ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)).
 
 The full setup, from creating the server to the GitHub secrets, is in **[deploy/README.md](deploy/README.md)**. Every setting is listed in [DEPLOY.md](DEPLOY.md).
 
@@ -179,5 +179,4 @@ Passwords are hashed, every user only sees their own data, and uploaded files ar
 
 - The PDF supports English and the ₹ sign, but not Hindi or other scripts yet (the Word file does).
 - Upload and AI analysis of an existing resume is switched off until it works reliably (see "Coming soon" above).
-- The free server has 1 GB of memory, so a deploy takes about 5–10 minutes (longer the first time).
 - The Azure free account lasts 12 months (until about October 2027). After that the server is charged unless it's moved or upgraded.

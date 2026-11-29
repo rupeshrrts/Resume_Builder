@@ -5,6 +5,8 @@ name: resume-builder
 
 services:
   api:
+    image: resume-builder-api:latest
+    pull_policy: never
     build:
       context: ..
       dockerfile: backend/Dockerfile
@@ -17,6 +19,8 @@ services:
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-https://${DOMAIN},https://www.${DOMAIN}}
 
   web:
+    image: resume-builder-web:latest
+    pull_policy: never
     build:
       context: ..
       dockerfile: frontend/Dockerfile

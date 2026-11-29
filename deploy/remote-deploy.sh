@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Runs on the server for every deploy (started by .github/workflows/deploy.yml). Safe to run again:
-# the first run installs Docker, opens the firewall and adds swap; every run rebuilds and restarts the app.
+# Runs on the server for every deploy, receiving prebuilt images on stdin from GitHub Actions.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -27,7 +26,7 @@ for rule in "-p tcp --dport 80" "-p tcp --dport 443" "-p udp --dport 443"; do
 done
 if command -v netfilter-persistent >/dev/null 2>&1; then sudo netfilter-persistent save >/dev/null 2>&1 || true; fi
 
-# Building the website needs a few GB of memory; small servers get a swap file.
+# Give small servers extra memory when the services start.
 if [ "$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)" -lt 4000 ] && [ "$(swapon --show | wc -l)" -eq 0 ]; then
   echo "Adding 4 GB of swap…"
   sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile >/dev/null && sudo swapon /swapfile
@@ -51,18 +50,13 @@ report_deploy_failure() {
 }
 trap 'report_deploy_failure "$?"' ERR
 
-# Images are built before the running containers are replaced, so the site is only down for a few seconds.
-# One at a time: building both at once runs a 1 GB server out of memory.
-deploy_stage="building the API image"
-echo "Building the API image..."
-sudo docker compose --progress plain build api
-deploy_stage="building the web image"
-echo "Building the web image..."
-sudo docker compose --progress plain build web
+deploy_stage="loading images"
+echo "Loading the API and web images..."
+sudo docker image load
 deploy_stage="starting services"
 echo "Starting services and waiting for health checks..."
 startup_time=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-sudo docker compose up -d --remove-orphans --wait --wait-timeout 300
+sudo docker compose up -d --no-build --remove-orphans --wait --wait-timeout 300
 sudo docker image prune -f >/dev/null || echo "Warning: Docker image cleanup failed." >&2
 
 echo "Deployed: https://$(grep '^DOMAIN=' .env | cut -d= -f2-)"
