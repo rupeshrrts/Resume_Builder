@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { getDb } from "./index";
-import type { AdminStats, MyReview, PublicReview } from "@resume/shared/types/api";
+import type { AdminResumeItem, AdminResumePage, AdminStats, MyReview, PublicReview } from "@resume/shared/types/api";
 
 /**
  * Email tokens (verification and password reset), password changes, and the owner's usage
@@ -101,6 +101,27 @@ export async function publicReviews(limit = 6): Promise<PublicReview[]> {
     [limit],
   );
   return r.rows.map((x) => ({ rating: Number(x.rating), comment: x.comment, name: (x.full_name || "A user").trim().split(/\s+/)[0] }));
+}
+
+// ---------- saved resumes ----------
+
+const ADMIN_RESUME_PAGE_SIZE = 25;
+
+export async function listAdminResumes(query: string, page: number): Promise<AdminResumePage> {
+  const { rows } = await getDb().query<AdminResumeItem>(
+    `SELECT r.id, r.name, r.kind, COALESCE(c.full_name, '') AS "candidateName",
+            u.full_name AS "accountName", ${iso("r.updated_at")} AS "updatedAt"
+       FROM resumes r
+       LEFT JOIN resume_contacts c ON c.resume_id = r.id
+       LEFT JOIN users u ON u.id = r.user_id
+      WHERE $1 = '' OR strpos(lower(r.name), lower($1)) > 0
+         OR strpos(lower(c.full_name), lower($1)) > 0
+         OR strpos(lower(u.full_name), lower($1)) > 0
+      ORDER BY r.updated_at DESC, r.id DESC
+      LIMIT $2 OFFSET $3`,
+    [query, ADMIN_RESUME_PAGE_SIZE + 1, (page - 1) * ADMIN_RESUME_PAGE_SIZE],
+  );
+  return { resumes: rows.slice(0, ADMIN_RESUME_PAGE_SIZE), hasMore: rows.length > ADMIN_RESUME_PAGE_SIZE };
 }
 
 // ---------- usage statistics ----------

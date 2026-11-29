@@ -74,16 +74,33 @@ describe("admin access", () => {
     const other = await signUp("someone@example.com");
     const target = { email: " Someone@Example.com " };
     const { resume } = (await other.post("/api/resumes").send({ name: "Saved resume", data: sampleResume() }).expect(201)).body;
+    const { resume: copy } = (await other.post(`/api/resumes/${resume.id}/duplicate`).send({ name: "Second resume" }).expect(201)).body;
     await other.post(`/api/resumes/${resume.id}/versions`).send({ note: "Saved before deletion" }).expect(201);
     const { token } = (await other.post(`/api/resumes/${resume.id}/shares`).send({}).expect(201)).body;
 
     await request(app).delete("/api/admin/users").send(target).expect(401);
     await other.delete("/api/admin/users").send(target).expect(404);
+    await other.delete("/api/auth/me").expect(404);
+    await request(app).get("/api/admin/resumes").expect(401);
+    await other.get("/api/admin/resumes").expect(404);
+    await other.get(`/api/admin/resumes/${resume.id}`).expect(404);
     await other.get("/api/auth/me").expect(200);
+    const byAccount = await boss.get("/api/admin/resumes").query({ q: " test user " }).expect(200);
+    expect(byAccount.headers["cache-control"]).toBe("no-store");
+    expect(byAccount.body.resumes.map((r: { id: string }) => r.id)).toEqual(expect.arrayContaining([resume.id, copy.id]));
+    const byTitle = await boss.get("/api/admin/resumes").query({ q: "SAVED RESUME" }).expect(200);
+    expect(byTitle.body.resumes).toMatchObject([{ id: resume.id, name: "Saved resume", accountName: "Test User" }]);
+    expect((await boss.get("/api/admin/resumes").query({ q: "%" }).expect(200)).body.resumes).toEqual([]);
     await boss.delete("/api/admin/users").send(target).expect(200, { deletedSelf: false });
     await other.get("/api/auth/me").expect(401);
     await boss.get(`/api/resumes/${resume.id}`).expect(404);
     await request(app).get(`/api/public/r/${token}`).expect(404);
+    const byCandidate = await boss.get("/api/admin/resumes").query({ q: resume.data.contact.fullName.toUpperCase() }).expect(200);
+    expect(byCandidate.body.resumes).toEqual(expect.arrayContaining([expect.objectContaining({ id: resume.id, accountName: null })]));
+    const preview = await boss.get(`/api/admin/resumes/${resume.id}`).expect(200);
+    expect(preview.headers["cache-control"]).toBe("no-store");
+    expect(preview.body.text).toContain(resume.data.contact.fullName);
+    await boss.get("/api/admin/resumes/invalid").expect(404);
     const db = getDb();
     expect((await db.query("SELECT user_id, name FROM resumes WHERE id = $1", [resume.id])).rows).toEqual([
       { user_id: null, name: "Saved resume" },

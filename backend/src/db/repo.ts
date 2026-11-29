@@ -350,6 +350,14 @@ export function getResume(userId: string, id: string): Promise<ResumeRecord | nu
   return getResumeWith(getDb(), userId, id);
 }
 
+/** Read any saved resume, including those retained after account deletion. Admin callers only. */
+export function getAdminResume(id: string): Promise<ResumeRecord | null> {
+  return getDb().tx(async (q) => {
+    const r = (await q.query<ResumeRow>(`SELECT ${RESUME_COLS} FROM resumes WHERE id = $1 FOR SHARE`, [id])).rows[0];
+    return r ? { ...toSummary(r), ...(await readContent(q, id)) } : null;
+  });
+}
+
 export async function createResume(
   userId: string,
   input: { name: string; kind: ResumeKind; data: ResumeData; settings?: ResumeSettings; parentId?: string | null; jobId?: string | null },

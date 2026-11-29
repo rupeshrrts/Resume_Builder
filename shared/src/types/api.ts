@@ -108,6 +108,20 @@ export interface ResumeSummary {
   updatedAt: number;
 }
 
+export interface AdminResumeItem {
+  id: string;
+  name: string;
+  kind: ResumeSummary["kind"];
+  candidateName: string;
+  accountName: string | null;
+  updatedAt: string;
+}
+
+export interface AdminResumePage {
+  resumes: AdminResumeItem[];
+  hasMore: boolean;
+}
+
 export interface ResumeRecord extends ResumeSummary {
   data: ResumeData;
   settings: ResumeSettings;

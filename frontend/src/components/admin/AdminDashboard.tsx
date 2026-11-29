@@ -8,6 +8,7 @@ import { api, ApiError } from "@/lib/api-client";
 import { Notice } from "../ui";
 import { Stars } from "../ReviewCard";
 import { Donut, NEUTRAL, SERIES, topWithOther } from "./Donut";
+import { AdminResumes } from "./AdminResumes";
 
 const inr = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 const n = (v: number) => v.toLocaleString("en-IN");
@@ -471,6 +472,7 @@ export function AdminDashboard({ stats, name }: { stats: AdminStats; name: strin
         </section>
       </div>
 
+      <AdminResumes />
       <ReviewsPanel reviews={s.reviews} />
 
       <section className="card p-4" aria-labelledby="earn-h">

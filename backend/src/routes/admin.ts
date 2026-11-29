@@ -8,6 +8,7 @@ import {
   deleteReview,
   findUserIdByEmail,
   getMyReview,
+  listAdminResumes,
   markEmailVerified,
   publicReviews,
   recordPageView,
@@ -17,7 +18,9 @@ import {
 import { analyticsOn, countEvent, deviceOf, isBot, normalizePath, referrerHost, visitorHash } from "@/analytics";
 import { adminEmails, checkSetupCode } from "@/auth/admin";
 import { SESSION_COOKIE } from "@/auth/session";
-import { deleteUserByEmail } from "@/db/repo";
+import { deleteUserByEmail, getAdminResume } from "@/db/repo";
+import { buildDocument } from "@resume/shared/render/model";
+import { renderText } from "@resume/shared/render/text";
 import { appUrl, emailConfigured } from "@/email";
 import { log } from "@/log";
 
@@ -105,6 +108,31 @@ adminRouter.delete(
     const deletedSelf = email === admin.email.toLowerCase();
     if (deletedSelf) res.clearCookie(SESSION_COOKIE, { path: "/" });
     res.json({ deletedSelf });
+  }),
+);
+
+adminRouter.get(
+  "/admin/resumes",
+  requireUser,
+  requireAdmin,
+  handler(async (req, res) => {
+    const { q, page } = z.object({
+      q: z.string().trim().max(120).default(""),
+      page: z.coerce.number().int().positive().max(10_000_000).default(1),
+    }).parse(req.query);
+    res.set("Cache-Control", "no-store").json(await listAdminResumes(q, page));
+  }),
+);
+
+adminRouter.get(
+  "/admin/resumes/:id",
+  requireUser,
+  requireAdmin,
+  handler(async (req, res) => {
+    const id = z.string().uuid().safeParse(req.params.id);
+    const resume = id.success ? await getAdminResume(id.data) : null;
+    if (!resume) throw new HttpError(404, "Resume not found.", "not_found");
+    res.set("Cache-Control", "no-store").json({ text: renderText(buildDocument(resume.data, resume.settings)) });
   }),
 );
 
