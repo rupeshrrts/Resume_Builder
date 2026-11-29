@@ -61,7 +61,7 @@ adminRouter.post(
 
 /**
  * One-time admin activation without email: the signed-in admin address enters the setup code that
- * the server printed in its own log. That proves control of the server, so the address is trusted.
+ * the server operator configured. That proves control of the server, so the address is trusted.
  */
 adminRouter.post(
   "/admin/activate",
@@ -73,7 +73,7 @@ adminRouter.post(
     limit(`admin-activate:${u.id}`, 5, 15 * 60 * 1000);
     limit(`admin-activate-ip:${clientIp(req)}`, 10, 15 * 60 * 1000);
     const { code } = z.object({ code: z.string().max(60) }).parse(req.body);
-    if (!checkSetupCode(code)) throw new HttpError(400, "That code isn't right. Copy it again from the server log.", "bad_code");
+    if (!checkSetupCode(code)) throw new HttpError(400, "That code isn't right. Check your ADMIN_SETUP_CODE.", "bad_code");
     await markEmailVerified(u.id);
     log.info("admin_activated", {});
     res.json({ ok: true });

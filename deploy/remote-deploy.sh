@@ -40,13 +40,29 @@ secret_file="$HOME/.resume-builder-proxy-secret"
 if [ ! -s "$secret_file" ]; then (umask 077; openssl rand -hex 32 > "$secret_file"); fi
 grep -q '^PROXY_SECRET=' .env || echo "PROXY_SECRET=$(cat "$secret_file")" >> .env
 
-trap 'echo "Deploy failed. Recent logs:" >&2; sudo docker compose logs --tail=60 api web caddy >&2' ERR
+report_deploy_failure() {
+  local exit_code=$1
+  echo "Deploy failed during ${deploy_stage} (exit $exit_code)." >&2
+  if [ "$deploy_stage" = "starting services" ]; then
+    sudo docker compose ps -a >&2 || true
+    sudo docker compose logs --since "$startup_time" --tail=20 api web caddy >&2 || true
+  fi
+  exit "$exit_code"
+}
+trap 'report_deploy_failure "$?"' ERR
 
 # Images are built before the running containers are replaced, so the site is only down for a few seconds.
 # One at a time: building both at once runs a 1 GB server out of memory.
-sudo docker compose build api
-sudo docker compose build web
+deploy_stage="building the API image"
+echo "Building the API image..."
+sudo docker compose --progress plain build api
+deploy_stage="building the web image"
+echo "Building the web image..."
+sudo docker compose --progress plain build web
+deploy_stage="starting services"
+echo "Starting services and waiting for health checks..."
+startup_time=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 sudo docker compose up -d --remove-orphans --wait --wait-timeout 300
-sudo docker image prune -f >/dev/null
+sudo docker image prune -f >/dev/null || echo "Warning: Docker image cleanup failed." >&2
 
 echo "Deployed: https://$(grep '^DOMAIN=' .env | cut -d= -f2-)"

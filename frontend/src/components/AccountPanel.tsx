@@ -15,7 +15,7 @@ function AdminActivation() {
     <section className="card space-y-3 border-violet-200 bg-violet-50/40 p-4 text-sm" aria-labelledby="admin-h">
       <h2 id="admin-h" className="flex items-center gap-2 font-semibold text-violet-900"><ShieldCheck className="h-4 w-4" aria-hidden /> Admin access</h2>
       <p className="text-slate-700">
-        This is the site owner&apos;s email. To turn on the admin dashboard, enter the setup code from your server log: the terminal running the API locally, or <strong>Render → your API → Logs</strong> online. Look for the line <code className="rounded bg-white px-1">admin_setup_code</code>.
+        This is the site owner&apos;s email. To turn on the admin dashboard, enter the <code>ADMIN_SETUP_CODE</code> configured for your server.
       </p>
       {error ? <Notice tone="error">{error}</Notice> : null}
       <form

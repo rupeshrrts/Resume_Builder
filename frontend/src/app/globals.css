@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+:root {
+  --font-body: "Inter";
+  --font-heading: "Plus Jakarta Sans";
+  --font-rp-source-sans: "Source Sans 3";
+  --font-rp-plex: "IBM Plex Sans";
+  --font-rp-merriweather: "Merriweather";
+  --font-rp-source-serif: "Source Serif 4";
+  --font-rp-garamond: "EB Garamond";
+}
+
 @theme {
   --color-brand-50: #eef2ff;
   --color-brand-100: #e0e7ff;

@@ -37,8 +37,7 @@ export function hashCode(input: string): string {
 }
 
 /**
- * One-time admin setup without any email service: the server writes this code to its own log
- * (visible only to whoever runs it: the terminal, or Render → Logs). ADMIN_SETUP_CODE fixes it.
+ * Admin recovery uses ADMIN_SETUP_CODE or a generated code for local development.
  */
 const setupCode = process.env.ADMIN_SETUP_CODE?.trim() || randomCode(3);
 

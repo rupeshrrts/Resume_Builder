@@ -74,15 +74,11 @@ The admin email is set with `ADMIN_EMAILS` (default: mine). Emails are unique, s
 3. Click **Set new password**. I'm signed in as admin with the new password.
 4. Save the recovery code it shows (see below).
 
-**Lost the setup code too?** Open [shell.azure.com](https://shell.azure.com) (Bash) and paste this. It prints the code from the server's log:
-
-```bash
-az vm run-command invoke -g resume-builder -n $(az vm list -g resume-builder --query "[0].name" -o tsv) --command-id RunShellScript --scripts "cd /home/azureuser/resume-builder/deploy && docker compose logs api | grep admin_setup_code | tail -1" --query "value[0].message" -o tsv
-```
+**Lost the setup code too?** Set a new `ADMIN_SETUP_CODE` in the `APP_ENV` secret and redeploy.
 
 **Or use my recovery code** (if I made one): while signed in, **Account → Recovery code → Create code** makes one. When I forget the password: **`/admin/login` → Forgot password? → Use it instead**, then email + recovery code + new password.
 
-**Why this is safe:** only the admin email can use these resets; the setup code exists only in my GitHub secret and the server log, which only I can open; and attempts are limited (5 resets and 8 wrong passwords per 15 minutes).
+**Why this is safe:** only the admin email can use these resets; the server reads the setup code from its private configuration; and attempts are limited (5 resets and 8 wrong passwords per 15 minutes).
 
 ### What the dashboard shows
 

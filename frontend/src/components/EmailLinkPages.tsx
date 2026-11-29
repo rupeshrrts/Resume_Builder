@@ -54,7 +54,7 @@ export function ForgotPassword({ owner = false }: { owner?: boolean }) {
   return <RecoverWithCode key={method} owner={method === "owner"} footer={switcher} />;
 }
 
-/** Recovery code (any user), or, for the site owner, the setup code printed in the server log. */
+/** Recovery code (any user), or, for the site owner, the admin setup code. */
 function RecoverWithCode({ footer, owner = false }: { footer: React.ReactNode; owner?: boolean }) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -75,7 +75,7 @@ function RecoverWithCode({ footer, owner = false }: { footer: React.ReactNode; o
       title={owner ? "Site owner: reset password" : "Forgot your password?"}
       sub={
         owner
-          ? "Use the newest admin_setup_code from your server log (the terminal running the API, or Render → API → Logs). This also turns on admin access."
+          ? "Use the ADMIN_SETUP_CODE configured for your server. This also turns on admin access."
           : "Use the recovery code you saved when you created your account."
       }
     >
@@ -118,7 +118,7 @@ function RecoverWithCode({ footer, owner = false }: { footer: React.ReactNode; o
           </div>
         </div>
         <div>
-          <label className="label" htmlFor="rc-code">{owner ? "Setup code from the server log" : "Recovery code"}</label>
+          <label className="label" htmlFor="rc-code">{owner ? "Admin setup code" : "Recovery code"}</label>
           <input id="rc-code" name="code" autoComplete="off" spellCheck={false} className="field font-mono uppercase tracking-wider" value={code} onChange={(e) => setCode(e.target.value)} placeholder={owner ? "ABCD-EFGH-JKLM" : "ABCD-EFGH-JKLM-NPQR"} />
         </div>
         <div>

@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
-import { EB_Garamond, IBM_Plex_Sans, Inter, Merriweather, Plus_Jakarta_Sans, Source_Sans_3, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 import { getCurrentUser } from "@/lib/server-api";
 import { NavLinks } from "@/components/NavLinks";
@@ -8,16 +7,17 @@ import { PageViewTracker } from "@/components/PageViewTracker";
 import { Logo } from "@/components/Logo";
 import { SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
 
-const body = Inter({ subsets: ["latin"], variable: "--font-body", display: "swap" });
-const heading = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-heading", weight: ["600", "700", "800"], display: "swap" });
-// Resume typefaces for the live preview (the PDF embeds the same families). Not preloaded: only the editor uses them.
-// next/font needs literal options here, so each call is written out in full.
-const rpSourceSans = Source_Sans_3({ subsets: ["latin", "latin-ext"], display: "swap", preload: false, variable: "--font-rp-source-sans", weight: ["400", "600", "700"], style: ["normal", "italic"] });
-const rpPlex = IBM_Plex_Sans({ subsets: ["latin", "latin-ext"], display: "swap", preload: false, variable: "--font-rp-plex", weight: ["400", "600", "700"], style: ["normal", "italic"] });
-const rpMerriweather = Merriweather({ subsets: ["latin", "latin-ext"], display: "swap", preload: false, variable: "--font-rp-merriweather", weight: ["400", "700"], style: ["normal", "italic"] });
-const rpSourceSerif = Source_Serif_4({ subsets: ["latin", "latin-ext"], display: "swap", preload: false, variable: "--font-rp-source-serif", weight: ["400", "600", "700"], style: ["normal", "italic"] });
-const rpGaramond = EB_Garamond({ subsets: ["latin", "latin-ext"], display: "swap", preload: false, variable: "--font-rp-garamond", weight: ["400", "600", "700"], style: ["normal", "italic"] });
-const resumeFonts = [rpSourceSans, rpPlex, rpMerriweather, rpSourceSerif, rpGaramond].map((f) => f.variable).join(" ");
+// Load fonts in the browser so production builds don't depend on Google Fonts availability.
+const fontStylesheet = [
+  "https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700",
+  "family=IBM+Plex+Sans:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700",
+  "family=Inter:wght@100..900",
+  "family=Merriweather:ital,wght@0,400;0,700;1,400;1,700",
+  "family=Plus+Jakarta+Sans:wght@600;700;800",
+  "family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700",
+  "family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700",
+  "display=swap",
+].join("&");
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -38,7 +38,10 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
   return (
-    <html lang="en-IN" data-scroll-behavior="smooth" className={`${body.variable} ${heading.variable} ${resumeFonts}`}>
+    <html lang="en-IN" data-scroll-behavior="smooth">
+      <head>
+        <link rel="stylesheet" href={fontStylesheet} />
+      </head>
       <body className="min-h-screen font-sans antialiased">
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:shadow">
           Skip to content

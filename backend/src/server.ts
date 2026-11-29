@@ -27,12 +27,9 @@ const db = await createDb();
 if (process.env.MIGRATE_ON_START !== "false") await migrate(db);
 setDb(db);
 
-// The owner's setup code, printed on every start (server log only, which only the owner can read).
-// Admin sign-in is just the admin email + password; this code only resets a forgotten admin password.
-log.warn("admin_setup_code", {
-  code: adminSetupCode(),
-  howTo: "Only needed if you forget the admin password: /admin/login -> Forgot password? -> enter this code.",
-});
+if (!production && !process.env.ADMIN_SETUP_CODE?.trim()) {
+  log.warn("admin_setup_code", { code: adminSetupCode() });
+}
 
 // API_PORT (not PORT) locally, so it can't collide with the frontend's PORT when both run in one shell.
 // Hosting platforms set PORT for the single service they run, so it's used in production.

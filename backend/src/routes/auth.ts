@@ -80,7 +80,7 @@ authRouter.post(
 );
 
 /**
- * Site owner locked out: an ADMIN_EMAILS address + the setup code from the server log sets a new
+ * Site owner locked out: an ADMIN_EMAILS address + the admin setup code sets a new
  * password and activates admin in one step. The code proves control of the server, so no email is needed.
  */
 authRouter.post(
@@ -93,7 +93,7 @@ authRouter.post(
     const problem = passwordProblem(password);
     if (problem) throw new HttpError(400, problem, "weak_password");
     const row = adminEmails().includes(email) ? await findRecovery(email) : undefined;
-    if (!row || !checkSetupCode(code)) throw new HttpError(400, "The email or setup code isn't right. Use the newest code from the server log.", "bad_code");
+    if (!row || !checkSetupCode(code)) throw new HttpError(400, "The email or setup code isn't right. Check your ADMIN_SETUP_CODE.", "bad_code");
     await setPassword(row.id, await hashPassword(password));
     await markEmailVerified(row.id);
     const recoveryCode = randomCode(4);

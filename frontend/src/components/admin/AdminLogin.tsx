@@ -11,7 +11,7 @@ type Me = { user: SessionUser; canActivateAdmin: boolean };
 
 /**
  * Owner sign-in: email + password, then straight to /admin. The first time (admin not switched on yet)
- * it also asks for the setup code from the server log. Other accounts are told they aren't admins.
+ * it also asks for the admin setup code. Other accounts are told they aren't admins.
  */
 export function AdminLogin() {
   const [step, setStep] = useState<"login" | "code" | "notAdmin">("login");
@@ -101,7 +101,7 @@ export function AdminLogin() {
             }}
           >
             <Notice>
-              You&apos;re signed in. One time only: enter the setup code from your server log to switch on admin. Online it&apos;s in <strong>Render → your API → Logs</strong>; search for <code>admin_setup_code</code>.
+              You&apos;re signed in. One time only: enter your configured <code>ADMIN_SETUP_CODE</code> to switch on admin.
             </Notice>
             <div>
               <label className="label" htmlFor="al-code">Setup code</label>
