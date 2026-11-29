@@ -99,9 +99,6 @@ export function AccountPanel({
   canActivateAdmin: boolean;
   emailOn: boolean;
 }) {
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const [verify, setVerify] = useState<{ state: "idle" | "sending" | "sent" | "error"; message?: string }>({ state: "idle" });
   return (
     <div className="mx-auto max-w-2xl space-y-4 px-4 py-6">
@@ -146,36 +143,11 @@ export function AccountPanel({
         <h2 id="data-h" className="font-semibold">Your data</h2>
         <ul className="list-disc space-y-1 pl-5 text-slate-700">
           <li>Uploaded files are read in memory and never stored. Only the sections you save are kept.</li>
-          <li>Resumes, version history (up to 50 per resume) and saved jobs are kept until you delete them.</li>
+          <li>Your saved resumes and their version history (up to 50 per resume) stay in the database if an admin deletes your account. You can delete individual resumes while your account is active.</li>
           <li>Server logs record request types and errors, not resume or job text.</li>
           <li>When you use AI features, the relevant resume text is sent to the AI service this site uses (OpenAI, Google Gemini, Groq, NVIDIA or Anthropic) to generate suggestions.</li>
         </ul>
         <a className="btn-secondary mt-2" href="/api/account" download>Download all my data (JSON)</a>
-      </section>
-      <section className="card space-y-3 border-red-200 p-4 text-sm" aria-labelledby="del-h">
-        <h2 id="del-h" className="font-semibold text-red-800">Delete account</h2>
-        <p>Permanently deletes your account, every resume, version and saved job. This can&apos;t be undone.</p>
-        {error ? <Notice tone="error">{error}</Notice> : null}
-        <form
-          className="flex flex-col gap-2 sm:flex-row"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (!confirm("Delete your account and all data permanently?")) return;
-            setBusy(true);
-            setError(null);
-            try {
-              await api("/api/account", { method: "DELETE", body: { password } });
-              window.location.href = "/";
-            } catch (err) {
-              setError(err instanceof ApiError ? err.message : "Couldn't delete the account.");
-              setBusy(false);
-            }
-          }}
-        >
-          <label className="sr-only" htmlFor="del-pw">Password</label>
-          <input id="del-pw" type="password" autoComplete="current-password" placeholder="Confirm with your password" className="field" value={password} onChange={(e) => setPassword(e.target.value)} />
-          <button className="btn-danger shrink-0" disabled={!password || busy}>Delete everything</button>
-        </form>
       </section>
     </div>
   );

@@ -64,7 +64,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
             {[
               [Target, "Match any job", "See exactly which requirements your resume shows evidence for."],
               [WandSparkles, "Improve truthfully", "AI suggestions use only your facts, and new claims need your OK."],
-              [ShieldCheck, "Private by default", "Uploads are never stored. Export or delete your data any time."],
+              [ShieldCheck, "Private by default", "Uploads are never stored. Export your data any time."],
             ].map(([Icon, t, d]) => {
               const I = Icon as typeof Target;
               return (

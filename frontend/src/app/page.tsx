@@ -27,7 +27,7 @@ const FEATURES = [
 const FAQ = [
   ["Will this guarantee I get shortlisted?", "No. Nobody can promise that honestly. Employers use different applicant tracking systems and people make the decisions. This tool helps you present real qualifications clearly and avoid common parsing problems."],
   ["Does the AI make things up?", "It's instructed to use only your material, and every suggestion is checked automatically. New figures, tools or names are flagged and can't be accepted until you confirm them. Missing metrics are asked for, not invented."],
-  ["What happens to my uploaded resume?", "The file is read in memory to extract its text and is never stored. Only the sections you choose to save are kept, and you can download or delete all your data at any time."],
+  ["What happens to my uploaded resume?", "The file is read in memory to extract its text and is never stored. Only the sections you choose to save are kept, and you can download all your data at any time."],
   ["Is it suited to Indian job applications?", "Yes. It understands Indian degrees, boards and CGPA, validates Indian phone numbers, and leaves out personal details like date of birth and marital status by default. You can switch to US, Europe or other markets."],
 ];
 

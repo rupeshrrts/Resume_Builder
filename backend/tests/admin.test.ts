@@ -3,6 +3,8 @@ import request from "supertest";
 import { createApp } from "@/app";
 import { normalizePath, referrerHost } from "@/analytics";
 import { adminSetupCode } from "@/auth/admin";
+import { getDb } from "@/db/index";
+import { sampleResume } from "./fixtures/sample";
 import { useTestDb } from "./helpers";
 
 const app = createApp();
@@ -67,6 +69,34 @@ describe("email verification", () => {
 });
 
 describe("admin access", () => {
+  it("allows only admins to delete accounts and keeps the saved resume and version", async () => {
+    const boss = await signUp("boss@example.com");
+    const other = await signUp("someone@example.com");
+    const target = { email: " Someone@Example.com " };
+    const { resume } = (await other.post("/api/resumes").send({ name: "Saved resume", data: sampleResume() }).expect(201)).body;
+    await other.post(`/api/resumes/${resume.id}/versions`).send({ note: "Saved before deletion" }).expect(201);
+    const { token } = (await other.post(`/api/resumes/${resume.id}/shares`).send({}).expect(201)).body;
+
+    await request(app).delete("/api/admin/users").send(target).expect(401);
+    await other.delete("/api/admin/users").send(target).expect(404);
+    await other.get("/api/auth/me").expect(200);
+    await boss.delete("/api/admin/users").send(target).expect(200, { deletedSelf: false });
+    await other.get("/api/auth/me").expect(401);
+    await boss.get(`/api/resumes/${resume.id}`).expect(404);
+    await request(app).get(`/api/public/r/${token}`).expect(404);
+    const db = getDb();
+    expect((await db.query("SELECT user_id, name FROM resumes WHERE id = $1", [resume.id])).rows).toEqual([
+      { user_id: null, name: "Saved resume" },
+    ]);
+    expect((await db.query("SELECT full_name FROM resume_contacts WHERE resume_id = $1", [resume.id])).rows).toEqual([
+      { full_name: resume.data.contact.fullName },
+    ]);
+    expect((await db.query("SELECT user_id, note FROM resume_versions WHERE resume_id = $1", [resume.id])).rows).toEqual([
+      { user_id: null, note: "Saved before deletion" },
+    ]);
+    await boss.delete("/api/admin/users").send(target).expect(404);
+  });
+
   it("the admin email signs in with its password and gets the dashboard; others don't even see it exists", async () => {
     await request(app).get("/api/admin/stats").expect(401);
     const boss = await signUp("boss@example.com");

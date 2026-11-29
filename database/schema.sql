@@ -575,6 +575,21 @@ $$;
 
 INSERT INTO schema_migrations (version) VALUES ('014_reviews.sql') ON CONFLICT (version) DO NOTHING;
 
+-- ============================================================ 015_retain_resumes.sql
+
+-- Keep saved resumes and their existing versions when their account is deleted.
+ALTER TABLE resumes
+  ALTER COLUMN user_id DROP NOT NULL,
+  DROP CONSTRAINT resumes_user_id_fkey,
+  ADD CONSTRAINT resumes_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL;
+
+ALTER TABLE resume_versions
+  ALTER COLUMN user_id DROP NOT NULL,
+  DROP CONSTRAINT resume_versions_user_id_fkey,
+  ADD CONSTRAINT resume_versions_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL;
+
+INSERT INTO schema_migrations (version) VALUES ('015_retain_resumes.sql') ON CONFLICT (version) DO NOTHING;
+
 -- ============================================================ end
 
 COMMIT;

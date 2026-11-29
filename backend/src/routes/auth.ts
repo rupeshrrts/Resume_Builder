@@ -8,7 +8,7 @@ import { countEvent } from "@/analytics";
 import { log } from "@/log";
 import { HttpError, clientIp, handler, limit, requireUser, user } from "@/http";
 import { hashPassword, passwordProblem, verifyPassword } from "@/auth/password";
-import { createUser, deleteUser, exportUserData, findUserByEmail, findUserById } from "@/db/repo";
+import { createUser, exportUserData, findUserByEmail, findUserById } from "@/db/repo";
 import { endSession, startSession } from "@/auth/session";
 import { exportPipelineData } from "@/db/repo-pipeline";
 
@@ -259,19 +259,5 @@ authRouter.get(
     res
       .set({ "Content-Type": "application/json; charset=utf-8", "Content-Disposition": 'attachment; filename="resume-builder-data.json"', "Cache-Control": "no-store" })
       .send(JSON.stringify({ ...(await exportUserData(user(req).id)), ...(await exportPipelineData(user(req).id)) }, null, 2));
-  }),
-);
-
-/** Permanently deletes the account and all its data. Requires the password. */
-authRouter.delete(
-  "/account",
-  requireUser,
-  handler(async (req, res) => {
-    const { password } = z.object({ password: z.string().max(200) }).parse(req.body);
-    const row = await findUserById(user(req).id);
-    if (!row || !(await verifyPassword(password, row.password_hash))) throw new HttpError(401, "Password is incorrect.", "bad_credentials");
-    await deleteUser(row.id);
-    await endSession(req, res);
-    res.json({ ok: true });
   }),
 );

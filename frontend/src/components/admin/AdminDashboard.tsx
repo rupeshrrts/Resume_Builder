@@ -308,6 +308,42 @@ function ResetLinkButton({ email }: { email: string }) {
   );
 }
 
+function DeleteAccountForm() {
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <section className="card space-y-3 border-red-200 p-4 text-sm" aria-labelledby="delete-account-h">
+      <h2 id="delete-account-h" className="text-lg font-bold">Delete a user account</h2>
+      <p className="text-slate-600">Enter the account email to permanently delete the account and its saved jobs. Saved resumes and version history stay in the database.</p>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      <form
+        className="flex flex-col gap-2 sm:flex-row"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const target = email.trim();
+          if (busy || !target || !confirm(`Permanently delete the account for ${target}? This cannot be undone.`)) return;
+          setBusy(true);
+          setError(null);
+          try {
+            const { deletedSelf } = await api<{ deletedSelf: boolean }>("/api/admin/users", { method: "DELETE", body: { email: target } });
+            if (deletedSelf) window.location.href = "/";
+            else window.location.reload();
+          } catch (err) {
+            setError(err instanceof ApiError ? err.message : "Couldn't delete the account.");
+            setBusy(false);
+          }
+        }}
+      >
+        <label className="sr-only" htmlFor="delete-account-email">Account email</label>
+        <input id="delete-account-email" type="email" className="field" placeholder="Account email" required maxLength={200} disabled={busy} value={email} onChange={(e) => setEmail(e.target.value)} />
+        <button className="btn-danger shrink-0" disabled={busy || !email.trim()}>{busy ? "Deleting…" : "Delete account"}</button>
+      </form>
+    </section>
+  );
+}
+
 export function AdminDashboard({ stats, name }: { stats: AdminStats; name: string }) {
   const s = stats;
   const [query, setQuery] = useState("");
@@ -497,6 +533,7 @@ export function AdminDashboard({ stats, name }: { stats: AdminStats; name: strin
           </div>
         )}
       </section>
+      <DeleteAccountForm />
     </div>
   );
 }

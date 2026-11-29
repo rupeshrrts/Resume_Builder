@@ -16,6 +16,8 @@ import {
 } from "@/db/repo-admin";
 import { analyticsOn, countEvent, deviceOf, isBot, normalizePath, referrerHost, visitorHash } from "@/analytics";
 import { adminEmails, checkSetupCode } from "@/auth/admin";
+import { SESSION_COOKIE } from "@/auth/session";
+import { deleteUserByEmail } from "@/db/repo";
 import { appUrl, emailConfigured } from "@/email";
 import { log } from "@/log";
 
@@ -88,6 +90,21 @@ adminRouter.post(
     const token = randomBytes(32).toString("base64url");
     await createEmailToken(userId, "reset", createHash("sha256").update(token).digest("hex"), 24 * 60 * 60 * 1000);
     res.json({ link: `${appUrl()}/reset-password?token=${token}`, expiresInHours: 24 });
+  }),
+);
+
+adminRouter.delete(
+  "/admin/users",
+  requireUser,
+  requireAdmin,
+  handler(async (req, res) => {
+    const admin = user(req);
+    limit(`admin-delete-user:${admin.id}`, 30, 60 * 60 * 1000);
+    const { email } = z.object({ email: z.string().trim().toLowerCase().min(1).max(200) }).parse(req.body);
+    if (!(await deleteUserByEmail(email))) throw new HttpError(404, "No account with that email.", "not_found");
+    const deletedSelf = email === admin.email.toLowerCase();
+    if (deletedSelf) res.clearCookie(SESSION_COOKIE, { path: "/" });
+    res.json({ deletedSelf });
   }),
 );
 

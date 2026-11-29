@@ -71,9 +71,9 @@ export async function findUserById(id: string): Promise<UserRow | undefined> {
   return (await getDb().query<UserRow>("SELECT id, email, password_hash FROM users WHERE id = $1", [id])).rows[0];
 }
 
-/** Deletes the user; ON DELETE CASCADE removes sessions, jobs, resumes, all resume content and versions. */
-export async function deleteUser(userId: string) {
-  await getDb().query("DELETE FROM users WHERE id = $1", [userId]);
+/** Removes the account and sessions. Saved resumes and versions are retained without an owner. */
+export async function deleteUserByEmail(email: string): Promise<boolean> {
+  return ((await getDb().query("DELETE FROM users WHERE email = $1", [email])).rowCount ?? 0) > 0;
 }
 
 export async function insertSession(tokenHash: string, userId: string, expiresAt: number) {

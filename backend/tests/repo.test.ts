@@ -8,7 +8,7 @@ import {
   createResume,
   createUser,
   deleteResume,
-  deleteUser,
+  deleteUserByEmail,
   duplicateResume,
   getJob,
   getResume,
@@ -101,13 +101,16 @@ describe("ownership isolation (repository)", () => {
     expect(await getJob(bob, job.id)).toBeNull();
     await expect(createResume(bob, { name: "B", kind: "master", data: sampleResume(), jobId: job.id })).rejects.toThrow();
   });
-  it("deleting a user removes all their data", async () => {
-    const r = await createResume(alice, { name: "A", kind: "master", data: sampleResume() });
+  it("deleting a user removes jobs and keeps saved resume content", async () => {
+    const job = await createJob(alice, emptyJob);
+    const r = await createResume(alice, { name: "A", kind: "master", data: sampleResume(), jobId: job.id });
     await snapshotResume(alice, r.id, "v1");
-    await deleteUser(alice);
+    expect(await deleteUserByEmail("alice@example.com")).toBe(true);
     expect(await getResume(alice, r.id)).toBeNull();
-    const left = (await getDb().query<{ n: number }>("SELECT (SELECT count(*) FROM resumes) + (SELECT count(*) FROM resume_versions) + (SELECT count(*) FROM bullets) AS n")).rows[0].n;
-    expect(Number(left)).toBe(0);
+    expect(await getJob(alice, job.id)).toBeNull();
+    const db = getDb();
+    expect((await db.query("SELECT user_id, job_id FROM resumes WHERE id = $1", [r.id])).rows).toEqual([{ user_id: null, job_id: null }]);
+    expect((await db.query("SELECT id FROM bullets WHERE resume_id = $1", [r.id])).rows).toHaveLength(7);
   });
 });
 
@@ -249,15 +252,14 @@ describe("HTTP API", () => {
     const junk = await a.post("/api/import").attach("file", Buffer.from("not a resume"), "x.txt");
     expect(junk.status).toBe(422);
   });
-  it("account export and deletion", async () => {
+  it("exports account data and rejects self-service deletion", async () => {
     const a = await register("kim@example.com");
     await a.post("/api/resumes").send({ name: "R", data: sampleResume() });
     const exp = await a.get("/api/account");
     expect(JSON.parse(exp.text).resumes).toHaveLength(1);
     expect(exp.text).not.toContain("password");
-    expect((await a.delete("/api/account").send({ password: "wrong" })).status).toBe(401);
-    expect((await a.delete("/api/account").send({ password: "a good password 1" })).status).toBe(200);
-    expect((await a.get("/api/resumes")).status).toBe(401);
+    await a.delete("/api/account").send({ password: "a good password 1" }).expect(404);
+    await a.get("/api/resumes").expect(200);
   });
 });
 
