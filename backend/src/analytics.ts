@@ -59,7 +59,7 @@ export function referrerHost(referrer: string, ownHosts: string[]): string {
 }
 
 /** Counts an action (signup, resume_created, download_pdf, ai_request…). Never fails the request. */
-export function countEvent(name: string): void {
+export function countEvent(name: string, resumeDownloaderId?: string): void {
   if (!analyticsOn()) return;
-  recordEvent(name).catch((err) => log.warn("event_record_failed", { name, err }));
+  recordEvent(name, resumeDownloaderId).catch((err) => log.warn("event_record_failed", { name, err }));
 }

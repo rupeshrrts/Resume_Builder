@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { ArrowRight, BadgeCheck, Bold, Eye, Layers, LayoutTemplate, ScanSearch, ShieldCheck, Sparkles, Target, WandSparkles } from "lucide-react";
 import { TEMPLATES } from "@resume/shared/render/templates";
-import { backend, getCurrentUser } from "@/lib/server-api";
+import { BACKEND_URL, getCurrentUser } from "@/lib/server-api";
 import type { PublicReview } from "@resume/shared/types/api";
 import { Stars } from "@/components/ReviewCard";
 import { BulletLab } from "@/components/landing/BulletLab";
@@ -57,10 +58,38 @@ const STRUCTURED_DATA = [
   },
 ];
 
+async function FeaturedReviews() {
+  let reviews: PublicReview[];
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/reviews/public`, {
+      next: { revalidate: 60 },
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!res.ok) return null;
+    ({ reviews } = (await res.json()) as { reviews: PublicReview[] });
+  } catch {
+    return null;
+  }
+  if (!reviews.length) return null;
+
+  return (
+    <section className="mx-auto max-w-6xl px-4 pb-16" aria-labelledby="reviews-h">
+      <h2 id="reviews-h" className="text-2xl font-extrabold">What users say</h2>
+      <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {reviews.map((r, i) => (
+          <li key={i} className="card flex h-full flex-col p-5">
+            <Stars value={r.rating} size="h-4 w-4" />
+            <p className="mt-3 flex-1 text-slate-700">&ldquo;{r.comment}&rdquo;</p>
+            <p className="mt-3 text-sm font-semibold text-slate-900">{r.name}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default async function Home() {
   if (await getCurrentUser()) redirect("/dashboard");
-  // Reviews are a bonus: if the API is slow (e.g. waking up), show the page without them.
-  const reviews = (await backend<{ reviews: PublicReview[] }>("/api/reviews/public", { timeoutMs: 2500 }).catch(() => null))?.reviews ?? [];
   return (
     <div className="overflow-x-clip">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA).replace(/</g, "\\u003c") }} />
@@ -204,21 +233,9 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* Reviews the owner picked in the admin dashboard; hidden until there are some. */}
-      {reviews.length ? (
-        <section className="mx-auto max-w-6xl px-4 pb-16" aria-labelledby="reviews-h">
-          <h2 id="reviews-h" className="text-2xl font-extrabold">What users say</h2>
-          <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {reviews.map((r, i) => (
-              <li key={i} className="card flex h-full flex-col p-5">
-                <Stars value={r.rating} size="h-4 w-4" />
-                <p className="mt-3 flex-1 text-slate-700">&ldquo;{r.comment}&rdquo;</p>
-                <p className="mt-3 text-sm font-semibold text-slate-900">{r.name}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      <Suspense fallback={null}>
+        <FeaturedReviews />
+      </Suspense>
 
       {/* Guides (also how search engines find them) */}
       <section className="mx-auto max-w-6xl px-4 pb-16" aria-labelledby="guides-h">

@@ -225,7 +225,7 @@ resumesRouter.get(
     const r = await getResume(u.id, String(req.params.id));
     if (!r) throw notFound();
     const format = String(req.query.format ?? "pdf");
-    if (!(format in TYPES)) throw new HttpError(400, "Unknown format.", "bad_format");
+    if (!Object.hasOwn(TYPES, format)) throw new HttpError(400, "Unknown format.", "bad_format");
     const doc = buildDocument(r.data, r.settings);
     let body: Buffer;
     if (format === "pdf") body = (await renderPdf(doc)).buffer;
@@ -234,6 +234,12 @@ resumesRouter.get(
     else if (format === "json") body = Buffer.from(JSON.stringify(toJsonResume(r.data), null, 2), "utf8");
     // UTF-8 with a BOM so older Windows tools don't misread dashes and accented names.
     else body = Buffer.from(`﻿${renderText(doc)}`, "utf8");
+    // Count completed attachment responses only. Inline previews and metadata requests are excluded.
+    if (req.method === "GET" && req.query.inline !== "1") {
+      res.once("finish", () => {
+        if (res.statusCode === 200) countEvent(`download_${format}`, u.id);
+      });
+    }
     res
       .set({
         "Content-Type": TYPES[format as keyof typeof TYPES],
@@ -241,8 +247,6 @@ resumesRouter.get(
         "Cache-Control": "no-store",
       })
       .send(body);
-    // The live preview loads the same PDF inline; only real downloads are counted.
-    if (req.query.inline !== "1") countEvent(`download_${format}`);
   }),
 );
 

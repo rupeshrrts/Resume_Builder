@@ -590,6 +590,32 @@ ALTER TABLE resume_versions
 
 INSERT INTO schema_migrations (version) VALUES ('015_retain_resumes.sql') ON CONFLICT (version) DO NOTHING;
 
+-- ============================================================ 016_resume_activity.sql
+
+-- One row per account, action and day. Aggregate downloads from earlier versions have no account ID.
+CREATE TABLE resume_activity (
+  day     date NOT NULL DEFAULT current_date,
+  action  text NOT NULL CHECK (action IN ('created', 'downloaded')),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (day, action, user_id)
+);
+CREATE INDEX resume_activity_user_idx ON resume_activity (user_id);
+
+INSERT INTO resume_activity (day, action, user_id)
+SELECT created_at::date, 'created', user_id FROM resumes WHERE user_id IS NOT NULL
+ON CONFLICT DO NOTHING;
+
+ALTER TABLE resume_activity ENABLE ROW LEVEL SECURITY;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    EXECUTE 'REVOKE ALL ON resume_activity FROM anon, authenticated';
+  END IF;
+END
+$$;
+
+INSERT INTO schema_migrations (version) VALUES ('016_resume_activity.sql') ON CONFLICT (version) DO NOTHING;
+
 -- ============================================================ end
 
 COMMIT;

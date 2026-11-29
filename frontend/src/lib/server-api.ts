@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { SessionUser } from "@resume/shared/types/api";
@@ -31,7 +32,7 @@ export async function backend<T>(path: string, opts: { timeoutMs?: number } = {}
   return (await res.json()) as T;
 }
 
-export async function getCurrentUser(): Promise<SessionUser | null> {
+export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   // No session cookie means signed out: answer at once instead of asking the API. Keeps public pages
   // fast for new visitors and search engines even while a free-plan API is waking up.
   if (!(await cookies()).has("rb_session")) return null;
@@ -40,7 +41,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   } catch {
     return null;
   }
-}
+});
 
 /** For pages that need a signed-in user: redirects to /login otherwise. */
 export async function requirePage<T>(path: string): Promise<T> {

@@ -133,10 +133,14 @@ export async function recordPageView(v: { path: string; visitor: string; referre
   if (Math.random() < 0.01) await db.query("DELETE FROM page_views WHERE day < current_date - 400");
 }
 
-export async function recordEvent(name: string) {
+export async function recordEvent(name: string, resumeDownloaderId?: string) {
+  const download = resumeDownloaderId ? `WITH account_download AS (
+    INSERT INTO resume_activity (action, user_id)
+    SELECT 'downloaded', id FROM users WHERE id = $2 ON CONFLICT DO NOTHING
+  )` : "";
   await getDb().query(
-    "INSERT INTO usage_events (day, name, count) VALUES (current_date, $1, 1) ON CONFLICT (day, name) DO UPDATE SET count = usage_events.count + 1",
-    [name.slice(0, 40)],
+    `${download} INSERT INTO usage_events (day, name, count) VALUES (current_date, $1, 1) ON CONFLICT (day, name) DO UPDATE SET count = usage_events.count + 1`,
+    resumeDownloaderId ? [name.slice(0, 40), resumeDownloaderId] : [name.slice(0, 40)],
   );
 }
 
@@ -149,7 +153,7 @@ export async function adminStats(flags: { analyticsOn: boolean; emailOn: boolean
   const one = async <T extends Record<string, unknown>>(sql: string, p: unknown[] = []) => (await db.query<T>(sql, p)).rows[0] ?? ({} as T);
   const all = async <T,>(sql: string, p: unknown[] = []) => (await db.query<T>(sql, p)).rows;
 
-  const totals = await one<Record<string, unknown>>(`SELECT
+  const totalsQuery = one<Record<string, unknown>>(`SELECT
       (SELECT count(*) FROM users) AS users,
       (SELECT count(*) FROM users WHERE email_verified_at IS NOT NULL) AS verified,
       (SELECT count(*) FROM resumes WHERE kind = 'master') AS resumes,
@@ -158,14 +162,14 @@ export async function adminStats(flags: { analyticsOn: boolean; emailOn: boolean
       (SELECT count(*) FROM users WHERE created_at >= now() - interval '7 days') AS u7,
       (SELECT count(*) FROM users WHERE created_at >= now() - interval '30 days') AS u30`);
   // Of the users who signed up in the chosen period, how many have built a resume (conversion).
-  const conversion = await one<Record<string, unknown>>(`SELECT count(*) AS signed_up,
+  const conversionQuery = one<Record<string, unknown>>(`SELECT count(*) AS signed_up,
       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM resumes r WHERE r.user_id = u.id)) AS with_resume
       FROM users u WHERE ${range === "all" ? "true" : `u.created_at >= current_date - ${Number(range) - 1}`}`);
 
-  const reviewSummary = await one<Record<string, unknown>>(`SELECT count(*) AS n, COALESCE(avg(rating), 0) AS avg,
+  const reviewSummaryQuery = one<Record<string, unknown>>(`SELECT count(*) AS n, COALESCE(avg(rating), 0) AS avg,
       count(*) FILTER (WHERE rating = 1) AS r1, count(*) FILTER (WHERE rating = 2) AS r2, count(*) FILTER (WHERE rating = 3) AS r3,
       count(*) FILTER (WHERE rating = 4) AS r4, count(*) FILTER (WHERE rating = 5) AS r5 FROM reviews`);
-  const reviewItems = await all<Record<string, unknown>>(`
+  const reviewItemsQuery = all<Record<string, unknown>>(`
     SELECT r.id, r.rating, r.comment, r.featured, u.full_name, u.email, ${iso("r.updated_at")} AS updated
       FROM reviews r JOIN users u ON u.id = r.user_id ORDER BY r.updated_at DESC LIMIT 50`);
 
@@ -174,17 +178,27 @@ export async function adminStats(flags: { analyticsOn: boolean; emailOn: boolean
   const inDays = days ? `day > current_date - ${days}` : "true";
   const inTime = (col: string) => (days ? `${col} >= current_date - ${days - 1}` : "true");
 
-  const traffic = await one<Record<string, unknown>>(`SELECT
+  const trafficQuery = one<Record<string, unknown>>(`SELECT
       (SELECT count(*) FROM page_views WHERE ${inDays}) AS views,
       (SELECT count(*) FROM (SELECT DISTINCT day, visitor FROM page_views WHERE ${inDays}) v) AS visitors,
       (SELECT count(*) FROM page_views WHERE day = current_date) AS views_today,
       (SELECT count(DISTINCT visitor) FROM page_views WHERE day = current_date) AS visitors_today,
       (SELECT count(*) FROM users WHERE ${inTime("created_at")}) AS new_users,
-      (SELECT count(DISTINCT user_id) FROM resumes WHERE ${inTime("updated_at")}) AS active_users`);
+      (SELECT count(DISTINCT user_id) FROM resumes WHERE ${inTime("updated_at")}) AS active_users,
+      activity.creators, activity.downloaders, activity.both
+      FROM (
+        SELECT count(*) FILTER (WHERE created) AS creators,
+               count(*) FILTER (WHERE downloaded) AS downloaders,
+               count(*) FILTER (WHERE created AND downloaded) AS both
+        FROM (
+          SELECT bool_or(action = 'created') AS created, bool_or(action = 'downloaded') AS downloaded
+          FROM resume_activity WHERE ${inDays} GROUP BY user_id
+        ) accounts
+      ) activity`);
 
   // Days for 7/30, months (last 12) for all time, so the chart stays readable.
-  const series = days
-    ? await all<Record<string, unknown>>(`
+  const seriesQuery = days
+    ? all<Record<string, unknown>>(`
     SELECT to_char(d.day, 'YYYY-MM-DD') AS key,
            COALESCE(v.views, 0) AS views, COALESCE(v.visitors, 0) AS visitors,
            COALESCE(s.n, 0) AS signups, COALESCE(dl.n, 0) AS downloads
@@ -193,7 +207,7 @@ export async function adminStats(flags: { analyticsOn: boolean; emailOn: boolean
       LEFT JOIN (SELECT created_at::date AS day, count(*) AS n FROM users WHERE ${inTime("created_at")} GROUP BY 1) s ON s.day = d.day
       LEFT JOIN (SELECT day, sum(count) AS n FROM usage_events WHERE name LIKE 'download_%' AND ${inDays} GROUP BY day) dl ON dl.day = d.day
      ORDER BY d.day`)
-    : await all<Record<string, unknown>>(`
+    : all<Record<string, unknown>>(`
     SELECT to_char(m.month, 'YYYY-MM') AS key,
            COALESCE(v.views, 0) AS views, COALESCE(v.visitors, 0) AS visitors,
            COALESCE(s.n, 0) AS signups, COALESCE(dl.n, 0) AS downloads
@@ -203,29 +217,38 @@ export async function adminStats(flags: { analyticsOn: boolean; emailOn: boolean
       LEFT JOIN (SELECT date_trunc('month', day)::date AS month, sum(count) AS n FROM usage_events WHERE name LIKE 'download_%' GROUP BY 1) dl ON dl.month = m.month
      ORDER BY m.month`);
 
-  const topPages = await all<Record<string, unknown>>(
+  const topPagesQuery = all<Record<string, unknown>>(
     `SELECT path, count(*) AS views FROM page_views WHERE ${inDays} GROUP BY path ORDER BY views DESC, path LIMIT 10`,
   );
-  const topReferrers = await all<Record<string, unknown>>(
+  const topReferrersQuery = all<Record<string, unknown>>(
     `SELECT CASE WHEN referrer = '' THEN 'Direct / unknown' ELSE referrer END AS source, count(*) AS views FROM page_views WHERE ${inDays} GROUP BY 1 ORDER BY views DESC, source LIMIT 10`,
   );
-  const devices = await all<Record<string, unknown>>(`SELECT device, count(*) AS views FROM page_views WHERE ${inDays} GROUP BY device ORDER BY views DESC`);
-  const events = await all<Record<string, unknown>>(`SELECT name, sum(count) AS n FROM usage_events WHERE ${inDays} GROUP BY name`);
+  const devicesQuery = all<Record<string, unknown>>(`SELECT device, count(*) AS views FROM page_views WHERE ${inDays} GROUP BY device ORDER BY views DESC`);
+  const eventsQuery = all<Record<string, unknown>>(`SELECT name, sum(count) AS n FROM usage_events WHERE ${inDays} GROUP BY name`);
 
-  const recentUsers = await all<Record<string, unknown>>(`
+  const recentUsersQuery = all<Record<string, unknown>>(`
     SELECT u.email, u.full_name, u.phone, to_char(u.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS joined,
            (u.email_verified_at IS NOT NULL) AS verified,
            (SELECT count(*) FROM resumes r WHERE r.user_id = u.id) AS resumes
       FROM users u ORDER BY u.created_at DESC LIMIT 25`);
 
-  const money = await one<Record<string, unknown>>(`SELECT
+  const moneyQuery = one<Record<string, unknown>>(`SELECT
       COALESCE(sum(amount_paise), 0) AS total,
       COALESCE(sum(amount_paise) FILTER (WHERE created_at >= date_trunc('month', now())), 0) AS month,
       COALESCE(sum(amount_paise) FILTER (WHERE ${inTime("created_at")}), 0) AS in_range,
       count(*) FILTER (WHERE ${inTime("created_at")}) AS n FROM payments`);
-  const recentPayments = await all<Record<string, unknown>>(`
+  const recentPaymentsQuery = all<Record<string, unknown>>(`
     SELECT amount_paise, currency, source, reference, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at
       FROM payments ORDER BY created_at DESC LIMIT 10`);
+
+  // These reads are independent. Overlap their round trips on the database connection pool.
+  const [
+    totals, conversion, reviewSummary, reviewItems, traffic, series,
+    topPages, topReferrers, devices, events, recentUsers, money, recentPayments,
+  ] = await Promise.all([
+    totalsQuery, conversionQuery, reviewSummaryQuery, reviewItemsQuery, trafficQuery, seriesQuery,
+    topPagesQuery, topReferrersQuery, devicesQuery, eventsQuery, recentUsersQuery, moneyQuery, recentPaymentsQuery,
+  ]);
 
   return {
     generatedAt: new Date().toISOString(),
@@ -244,6 +267,7 @@ export async function adminStats(flags: { analyticsOn: boolean; emailOn: boolean
       signedUpWithResume: num(conversion.with_resume),
       signedUpWithoutResume: num(conversion.signed_up) - num(conversion.with_resume),
     },
+    resumeActivity: { creators: num(traffic.creators), downloaders: num(traffic.downloaders), both: num(traffic.both) },
     reviews: {
       count: num(reviewSummary.n),
       average: Math.round(Number(reviewSummary.avg ?? 0) * 10) / 10,

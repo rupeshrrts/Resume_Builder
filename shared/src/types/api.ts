@@ -64,6 +64,8 @@ export interface AdminStats {
     signedUpWithResume: number;
     signedUpWithoutResume: number;
   };
+  /** Unique accounts with each action in the chosen period. */
+  resumeActivity: { creators: number; downloaders: number; both: number };
   reviews: {
     count: number;
     /** 0 when there are no reviews. */

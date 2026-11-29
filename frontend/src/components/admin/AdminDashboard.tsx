@@ -418,6 +418,16 @@ export function AdminDashboard({ stats, name }: { stats: AdminStats; name: strin
         <Tile icon={Sparkles} tone="from-purple-500 to-violet-600" label={`AI requests (${period.short})`} value={n(s.events.ai_request ?? 0)} />
       </section>
 
+      <section aria-labelledby="resume-activity" className="space-y-3">
+        <h2 id="resume-activity" className="text-lg font-bold">Resume activity {period.sentence}</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <Tile icon={FileText} tone="from-violet-500 to-fuchsia-500" label="Accounts that created a resume" value={n(s.resumeActivity.creators)} />
+          <Tile icon={Download} tone="from-amber-500 to-orange-500" label="Accounts that downloaded a resume" value={n(s.resumeActivity.downloaders)} />
+          <Tile icon={Users} tone="from-brand-500 to-brand-700" label="Accounts that did both" value={n(s.resumeActivity.both)} />
+        </div>
+        <p className="text-sm text-slate-500">Unique accounts in this period. Download counts cover signed-in exports since account-level tracking began.</p>
+      </section>
+
       <div className="grid gap-4 lg:grid-cols-2">
         <SeriesBars title={`Visitors per ${per}`} series={s.series} value={(d) => d.visitors} unit="visitors" periodText={period.short === "all time" ? "in the last 12 months" : period.sentence.replace("over ", "in ")} />
         <SeriesBars title={`Sign-ups per ${per}`} series={s.series} value={(d) => d.signups} unit="sign-ups" periodText={period.short === "all time" ? "in the last 12 months" : period.sentence.replace("over ", "in ")} />

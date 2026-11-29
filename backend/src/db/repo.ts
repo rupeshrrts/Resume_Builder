@@ -366,7 +366,12 @@ export async function createResume(
   await getDb().tx(async (q) => {
     if (input.parentId && !(await q.query("SELECT 1 FROM resumes WHERE id = $1 AND user_id = $2", [input.parentId, userId])).rows.length) throw new NotFoundError("Parent resume not found");
     if (input.jobId && !(await q.query("SELECT 1 FROM jobs WHERE id = $1 AND user_id = $2", [input.jobId, userId])).rows.length) throw new NotFoundError("Job not found");
-    await q.query("INSERT INTO resumes (id, user_id, name, kind, parent_id, job_id) VALUES ($1,$2,$3,$4,$5,$6)", [
+    await q.query(`WITH created AS (
+      INSERT INTO resumes (id, user_id, name, kind, parent_id, job_id) VALUES ($1,$2,$3,$4,$5,$6)
+      RETURNING created_at, user_id
+    )
+    INSERT INTO resume_activity (day, action, user_id)
+    SELECT created_at::date, 'created', user_id FROM created ON CONFLICT DO NOTHING`, [
       id,
       userId,
       input.name.slice(0, 120) || "Untitled resume",
@@ -593,8 +598,17 @@ export async function exportUserData(userId: string) {
   const summaries = await listResumes(userId);
   const resumes = [];
   for (const s of summaries) resumes.push(await getResume(userId, s.id));
+  const resumeActivity = (await getDb().query<{ day: string; action: string }>(
+    "SELECT day::text, action FROM resume_activity WHERE user_id = $1 ORDER BY day, action",
+    [userId],
+  )).rows;
   return {
-    account: user ? { email: user.email, fullName: user.full_name, phone: user.phone, createdAt: new Date(Number(user.created_at)).toISOString() } : null, resumes, jobs: await listJobs(userId), documents: await listDocuments(userId) };
+    account: user ? { email: user.email, fullName: user.full_name, phone: user.phone, createdAt: new Date(Number(user.created_at)).toISOString() } : null,
+    resumes,
+    jobs: await listJobs(userId),
+    documents: await listDocuments(userId),
+    resumeActivity,
+  };
 }
 
 // ---------- documents (cover letters, messages, LinkedIn text) ----------

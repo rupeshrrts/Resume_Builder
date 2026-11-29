@@ -69,6 +69,29 @@ describe("email verification", () => {
 });
 
 describe("admin access", () => {
+  it("counts distinct resume creators and downloaders in the selected period", async () => {
+    const boss = await signUp("boss@example.com");
+    const creator = await signUp("creator@example.com");
+    const previewer = await signUp("previewer@example.com");
+    const { resume } = (await creator.post("/api/resumes").send({ data: sampleResume() }).expect(201)).body;
+    await creator.post(`/api/resumes/${resume.id}/duplicate`).send({ name: "Copy" }).expect(201);
+    const { resume: preview } = (await previewer.post("/api/resumes").send({ data: sampleResume() }).expect(201)).body;
+    await previewer.get(`/api/resumes/${preview.id}/export?format=txt&inline=1`).expect(200);
+    await previewer.head(`/api/resumes/${preview.id}/export?format=txt`).expect(200);
+    await creator.get(`/api/resumes/${resume.id}/export?format=txt`).expect(200);
+    await creator.get(`/api/resumes/${resume.id}/export?format=md`).expect(200);
+    await previewer.delete(`/api/resumes/${preview.id}`).expect(200);
+
+    await vi.waitFor(async () => {
+      const { body } = await boss.get("/api/admin/stats?range=7").expect(200);
+      expect(body.resumeActivity).toEqual({ creators: 2, downloaders: 1, both: 1 });
+      expect(body.events).toMatchObject({ download_txt: 1, download_md: 1 });
+    });
+    await getDb().query("UPDATE resume_activity SET day = current_date - 10 WHERE action = 'downloaded'");
+    expect((await boss.get("/api/admin/stats?range=7").expect(200)).body.resumeActivity).toEqual({ creators: 2, downloaders: 0, both: 0 });
+    expect((await boss.get("/api/admin/stats?range=all").expect(200)).body.resumeActivity).toEqual({ creators: 2, downloaders: 1, both: 1 });
+  });
+
   it("allows only admins to delete accounts and keeps the saved resume and version", async () => {
     const boss = await signUp("boss@example.com");
     const other = await signUp("someone@example.com");
